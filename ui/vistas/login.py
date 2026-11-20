@@ -75,7 +75,8 @@ def render() -> None:
     /* Inputs (Cajas de texto) */
     div[data-testid="stTextInput"] input {
         background-color: rgba(255, 255, 255, 0.08) !important;
-        color: #FFFFFF !important;
+        color: #112240 !important; /* <--- AZUL MARINO OSCURO PARA QUE SE VEA */
+        caret-color: #112240 !important; /* El cursor también oscuro */
         border: 1px solid rgba(140, 163, 199, 0.4) !important;
         border-radius: 8px !important;
         padding: 12px 15px !important;
@@ -90,6 +91,16 @@ def render() -> None:
         background-color: rgba(255, 255, 255, 0.12) !important;
         border-color: #F7C948 !important;
         box-shadow: 0 0 10px rgba(247, 201, 72, 0.3) !important;
+        color: #112240 !important; /* Asegura que siga oscuro al hacer clic */
+    }
+    
+    /* Arreglo para cuando el navegador autocompleta la contraseña */
+    div[data-testid="stTextInput"] input:-webkit-autofill,
+    div[data-testid="stTextInput"] input:-webkit-autofill:hover, 
+    div[data-testid="stTextInput"] input:-webkit-autofill:focus, 
+    div[data-testid="stTextInput"] input:-webkit-autofill:active {
+        -webkit-box-shadow: 0 0 0 30px #FFFFFF inset !important;
+        -webkit-text-fill-color: #112240 !important;
     }
 
     /* Cristal del formulario */
