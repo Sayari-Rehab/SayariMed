@@ -209,3 +209,20 @@ def eliminar_escala(escala_id: int) -> bool:
             db.delete(escala)
             return True
         return False
+    
+def actualizar_imagen_escala(escala_id: int, imagen_url: str) -> bool:
+    with get_session() as db:
+        escala = db.query(Escala).filter(Escala.id == escala_id).first()
+        if escala:
+            escala.imagen_url = imagen_url
+            return True
+        return False
+
+def desvincular_escala_de_evaluacion(evaluacion_id: int, escala_id: int) -> bool:
+    """Quita una escala específica de un paquete de Evaluación."""
+    with get_session() as db:
+        rel = db.query(EvaluacionMaestraEscala).filter_by(evaluacion_id=evaluacion_id, escala_id=escala_id).first()
+        if rel:
+            db.delete(rel)
+            return True
+        return False
