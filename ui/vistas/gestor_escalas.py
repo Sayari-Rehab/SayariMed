@@ -12,6 +12,10 @@ from repositorios.patologias_repo import (
     listar_patologias, crear_patologia, actualizar_patologia, buscar_por_nombre
 )
 from config.constants import CATEGORIAS_PATOLOGICAS, CATEGORIAS_ESCALA
+from repositorios.escalas_repo import (
+    # ... tus imports actuales ...
+    desvincular_escala_de_evaluacion, # <--- NUEVO
+)
 
 def render():
     if st.button("← Volver al Panel Admin"):
@@ -295,7 +299,14 @@ def render():
                 if escalas_actuales:
                     st.write("**Escalas incluidas:**")
                     for esc in escalas_actuales:
-                        st.markdown(f"- {esc.nombre}")
+                        # Creamos dos columnas: una para el nombre y otra para el botón
+                        col_nombre, col_borrar = st.columns([4, 1])
+                        with col_nombre:
+                            st.markdown(f"- {esc.nombre}")
+                        with col_borrar:
+                            if st.button("🗑️", key=f"del_esc_ev_{ev_id}_{esc.id}", help="Quitar del paquete"):
+                                desvincular_escala_de_evaluacion(ev_id, esc.id)
+                                st.rerun()
                 
                 st.markdown("---")
                 todas_escalas = listar_escalas()
