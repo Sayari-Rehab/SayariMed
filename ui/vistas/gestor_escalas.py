@@ -119,12 +119,25 @@ def render():
                     with st.form(f"form_item_{sec.id}", clear_on_submit=True):
                         st.markdown("**Agregar nuevo ítem:**")
                         col_a, col_b, col_c = st.columns([2, 1, 1])
+                        
                         with col_a:
                             nombre_item = st.text_input("Nombre del ítem:")
+                            
                         with col_b:
-                            puntaje = st.number_input("Puntaje Máx", min_value=0, max_value=10, value=0)
+                            # Agregamos el 'help' para que aparezca el signo de interrogación
+                            puntaje = st.number_input(
+                                "Puntaje Máx", 
+                                min_value=0, 
+                                max_value=100, 
+                                value=0,
+                                help="Si pones 0, será un cuadro de texto libre (Ej: 'Positivo', '4 cm'). Si pones un número mayor a 0 (Ej: 10), será un selector numérico y la app sumará los puntos automáticamente."
+                            )
+                            
                         with col_c:
                             tipo = st.selectbox("Entrada", ["manual", "camara"])
+                        
+                        # Nota visual debajo del formulario
+                        st.caption("💡 **Tip:** Usa `0` si el resultado es texto o una medida (ej. '4 cm'). Usa `>0` (ej. 10) si es una escala numérica que deseas que se sume (ej. EVA).")
                         
                         if st.form_submit_button("Agregar Ítem"):
                             if nombre_item:
@@ -132,24 +145,7 @@ def render():
                                 if resultado:
                                     st.success("Ítem agregado correctamente.")
                                 else:
-                                    st.warning("⚠️ Ese ítem ya existe en esta sección.")
-            # --- NUEVO: Actualizar imagen referencial ---
-            with st.expander("📸 Agregar / Cambiar Imagen Referencial"):
-                nueva_imagen = st.file_uploader("Subir nueva imagen:", type=["png", "jpg", "jpeg"], key=f"img_upd_{escala_id}")
-                if nueva_imagen is not None:
-                    if st.button("Guardar Imagen"):
-                        from pathlib import Path
-                        from repositorios.escalas_repo import actualizar_imagen_escala
-                        
-                        carpeta = Path("static/escalas")
-                        carpeta.mkdir(parents=True, exist_ok=True)
-                        ruta_img = carpeta / f"{escala_sel.replace(' ', '_').lower()}.jpg"
-                        with open(ruta_img, "wb") as f:
-                            f.write(nueva_imagen.getbuffer())
-                        
-                        actualizar_imagen_escala(escala_id, str(ruta_img))
-                        st.success("✅ Imagen actualizada.")
-                        st.rerun()          
+                                    st.warning("⚠️ Ese ítem ya existe en esta sección.")       
 
     # ============================================================
     # TAB 2: GESTOR DE PATOLOGÍAS
