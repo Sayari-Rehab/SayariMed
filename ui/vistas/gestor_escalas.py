@@ -11,7 +11,7 @@ from repositorios.escalas_repo import (
 from repositorios.patologias_repo import (
     listar_patologias, crear_patologia, actualizar_patologia, buscar_por_nombre
 )
-from config.constants import CATEGORIAS_PATOLOGICAS
+from config.constants import CATEGORIAS_PATOLOGICAS, CATEGORIAS_ESCALA
 
 def render():
     if st.button("← Volver al Panel Admin"):
@@ -32,10 +32,13 @@ def render():
         st.subheader("1. Crear la Escala")
         with st.form("form_crear_escala", clear_on_submit=True):
             nombre_escala = st.text_input("Nombre de la Escala (Ej: Test de Adams)")
-            categoria_escala = st.selectbox("Categoría", options=CATEGORIAS_PATOLOGICAS)
+            categoria_escala = st.selectbox("Categoría", options=CATEGORIAS_ESCALA)
             desc_escala = st.text_area("Descripción / Instrucciones para el terapeuta")
             
             es_universal = st.checkbox("🌍 Marcar como evaluación UNIVERSAL (se aplica a todos los pacientes)")
+            
+            # --- AQUÍ ESTÁ EL BOTÓN ---
+            imagen_file = st.file_uploader("📸 Subir imagen referencial (Opcional)", type=["png", "jpg", "jpeg"])
             
             guardar_escala = st.form_submit_button("Guardar Escala Base")
             
@@ -43,8 +46,25 @@ def render():
                 if buscar_escala_por_nombre(nombre_escala):
                     st.error("⚠️ Ya existe una escala con ese nombre. Usa uno diferente.")
                 else:
-                    crear_escala(nombre=nombre_escala, categoria=categoria_escala, descripcion=desc_escala, es_universal=es_universal)
-                    st.success("Escala creada. Ahora agrégale sus secciones abajo.")
+                    imagen_url = None
+                    if imagen_file is not None:
+                        # Guardar la imagen en la carpeta static
+                        from pathlib import Path
+                        carpeta = Path("static/escalas")
+                        carpeta.mkdir(parents=True, exist_ok=True)
+                        ruta_img = carpeta / f"{nombre_escala.replace(' ', '_').lower()}.jpg"
+                        with open(ruta_img, "wb") as f:
+                            f.write(imagen_file.getbuffer())
+                        imagen_url = str(ruta_img) # Guardamos la ruta en la BD
+                    
+                    crear_escala(
+                        nombre=nombre_escala, 
+                        categoria=categoria_escala, 
+                        descripcion=desc_escala, 
+                        imagen_url=imagen_url, # <-- Se la pasamos a la BD
+                        es_universal=es_universal
+                    )
+                    st.success("Escala creada exitosamente.")
                     st.rerun()
 
         st.markdown("---")
@@ -113,6 +133,23 @@ def render():
                                     st.success("Ítem agregado correctamente.")
                                 else:
                                     st.warning("⚠️ Ese ítem ya existe en esta sección.")
+            # --- NUEVO: Actualizar imagen referencial ---
+            with st.expander("📸 Agregar / Cambiar Imagen Referencial"):
+                nueva_imagen = st.file_uploader("Subir nueva imagen:", type=["png", "jpg", "jpeg"], key=f"img_upd_{escala_id}")
+                if nueva_imagen is not None:
+                    if st.button("Guardar Imagen"):
+                        from pathlib import Path
+                        from repositorios.escalas_repo import actualizar_imagen_escala
+                        
+                        carpeta = Path("static/escalas")
+                        carpeta.mkdir(parents=True, exist_ok=True)
+                        ruta_img = carpeta / f"{escala_sel.replace(' ', '_').lower()}.jpg"
+                        with open(ruta_img, "wb") as f:
+                            f.write(nueva_imagen.getbuffer())
+                        
+                        actualizar_imagen_escala(escala_id, str(ruta_img))
+                        st.success("✅ Imagen actualizada.")
+                        st.rerun()          
 
     # ============================================================
     # TAB 2: GESTOR DE PATOLOGÍAS
