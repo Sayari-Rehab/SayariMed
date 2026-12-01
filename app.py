@@ -47,25 +47,37 @@ from core.database import crear_tablas, get_session
 from modelos import Usuario
 from servicios.auth import hash_password
 from config.constants import ROL_ADMIN, ESTADO_USUARIO_ACTIVO
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy import or_
 
 # Crear tablas si no existen
 crear_tablas()
 
-# Crear admin si no existe
-with get_session() as db:
-    admin = db.query(Usuario).filter_by(username="admin").first()
-    if not admin:
-        nuevo_admin = Usuario(
-            username="admin",
-            email="admin@sayari.med",
-            password_hash=hash_password("Sayari2026!"),
-            nombre_completo="Administrador Sayari",
-            rol=ROL_ADMIN,
-            estado=ESTADO_USUARIO_ACTIVO,
-            activo=True,
-        )
-        db.add(nuevo_admin)
-        print("✅ Admin creado automáticamente en Turso")
+# Crear admin si no existe (blindado contra errores de doble ejecución)
+try:
+    with get_session() as db:
+        # Buscamos si ya existe alguien con el username 'admin' O el email por defecto
+        admin = db.query(Usuario).filter(
+            or_(Usuario.username == "admin", Usuario.email == "admin@sayari.med")
+        ).first()
+        
+        if not admin:
+            nuevo_admin = Usuario(
+                username="admin",
+                email="admin@sayari.med",
+                password_hash=hash_password("Sayari2026!"),
+                nombre_completo="Administrador Sayari",
+                rol=ROL_ADMIN,
+                estado=ESTADO_USUARIO_ACTIVO,
+                activo=True,
+            )
+            db.add(nuevo_admin)
+            print("✅ Admin creado automáticamente en Turso")
+except IntegrityError:
+    # Si dos pestañas intentan crearlo a la vez, ignoramos el error y seguimos
+    pass
+except Exception as e:
+    print(f"Error en auto-inicialización: {e}")
 
 # ============================================================
 # ESTILOS Y PWA
