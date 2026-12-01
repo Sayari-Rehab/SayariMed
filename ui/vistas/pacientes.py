@@ -163,6 +163,11 @@ def _render_detalle():
             for esc_data in escalas_universales:
                 escala = esc_data["escala"]
                 with st.expander(f"📋 {escala.nombre}", expanded=True):
+                            # --- NUEVO: Mostrar imagen referencial si existe ---
+                    if escala.imagen_url and Path(escala.imagen_url).exists():
+                                st.image(escala.imagen_url, use_container_width=True)
+                                st.markdown("---")
+
                     puntaje_total = 0
                     for sec_data in esc_data["secciones"]:
                         for item in sec_data["items"]:
