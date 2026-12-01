@@ -175,19 +175,32 @@ def render() -> None:
             st.rerun()
 
 def _render_edicion(usuario_id: int):
+    """Muestra el formulario de edición de un terapeuta."""
     from repositorios.usuarios_repo import buscar_por_id
+
     usuario = buscar_por_id(usuario_id)
-    if not usuario: return
+    if not usuario:
+        st.error("No se encontró el terapeuta.")
+        st.session_state.pop("editar_terapeuta_id", None)
+        if st.button("← Volver"):
+            st.rerun()
+        return
 
     if st.button("← Volver al listado", key="btn_volver_edit"):
-        st.session_state.pop("editar_terapeuta_id", None); st.rerun()
+        st.session_state.pop("editar_terapeuta_id", None)
+        st.rerun()
 
     st.markdown("---")
     st.subheader(f"✏️ Editar: {usuario.nombre_con_titulo}")
-    
+    st.caption(f"Usuario actual: `{usuario.username}` · DNI actual: `{usuario.dni or '—'}`")
+    st.markdown("---")
+
     with st.form("form_editar_terapeuta"):
         col1, col2 = st.columns(2)
+
         with col1:
+            dni_actual = usuario.dni or ""
+            dni_nuevo = st.text_input("📄 DNI (8 dígitos) *", value=dni_actual, max_chars=8)
             nombre_completo = st.text_input("👤 Nombre completo *", value=usuario.nombre_completo)
             email = st.text_input("📧 Email", value=usuario.email or "")
             telefono = st.text_input("📱 Teléfono", value=usuario.telefono or "")
@@ -195,34 +208,91 @@ def _render_edicion(usuario_id: int):
             opciones_titulo = ["—", "Licenciado(a)", "Magíster", "Doctor(a)"]
             index_titulo = opciones_titulo.index(titulo_actual) if titulo_actual in opciones_titulo else 0
             titulo = st.selectbox("🎓 Título profesional", options=opciones_titulo, index=index_titulo)
+
         with col2:
             colegiatura = st.text_input("🏛️ N° Colegiatura CTMP", value=usuario.colegiatura or "")
             colegiatura_pendiente = st.checkbox("⏳ Aún no tiene colegiatura", value=usuario.colegiatura_pendiente)
             especialidad = st.text_input("🩺 Especialidades", value=usuario.especialidad or "")
 
         st.markdown("---")
-        nueva_foto = st.file_uploader("📸 Cambiar foto (opcional)", type=["png", "jpg", "jpeg"])
-        
-        guardar = st.form_submit_button("💾 Guardar cambios", type="primary")
+        col_foto, col_vacio = st.columns(2)
+
+        with col_foto:
+            nueva_foto = st.file_uploader("📸 Cambiar foto (opcional)", type=["png", "jpg", "jpeg"])
+            if usuario.foto_url:
+                st.caption("Foto actual:")
+                ruta_local = _ruta_local_foto(usuario.foto_url)
+                if ruta_local.exists():
+                    st.image(str(ruta_local), width=100)
+
+        st.markdown("<br>", unsafe_allow_html=True)
+        col_a, col_b, col_c = st.columns([1, 2, 1])
+        with col_b:
+            guardar = st.form_submit_button("💾 Guardar cambios", use_container_width=True, type="primary")
 
     if guardar:
+        # 1. Validar el nuevo DNI (si es que lo cambió)
+        dni_nuevo = dni_nuevo.strip()
+        if dni_nuevo != dni_actual:
+            if not dni_nuevo.isdigit() or len(dni_nuevo) != 8:
+                st.error("❌ El DNI debe tener exactamente 8 dígitos numéricos.")
+                return
+            if existe_dni(dni_nuevo):
+                st.error(f"❌ Ya existe otro usuario con el DNI '{dni_nuevo}'.")
+                return
+
+        # 2. Validar Colegiatura duplicada
+        if colegiatura.strip() and colegiatura.strip() != (usuario.colegiatura or ""):
+            if existe_colegiatura(colegiatura):
+                st.error(f"❌ Ya existe otro usuario con la colegiatura '{colegiatura}'.")
+                return
+
+        # 3. Validar Email duplicado
+        if email.strip() and email.strip() != (usuario.email or ""):
+            if existe_email(email):
+                st.error(f"❌ Ya existe otro usuario con el email '{email}'.")
+                return
+
+        # 4. Guardar foto nueva si se subió
         foto_url_final = usuario.foto_url
         if nueva_foto is not None:
             carpeta = _carpeta_fotos()
             extension = nueva_foto.name.split(".")[-1].lower()
             nombre_archivo_foto = f"user_{usuario.username}.{extension}"
             ruta_foto = carpeta / nombre_archivo_foto
-            with open(ruta_foto, "wb") as f: f.write(nueva_foto.getbuffer())
+            with open(ruta_foto, "wb") as f:
+                f.write(nueva_foto.getbuffer())
             foto_url_final = f"/app/static/fotos/{nombre_archivo_foto}"
 
+        # 5. Si cambió el DNI, actualizamos también el nombre de usuario (login)
+        nuevo_username = usuario.username
+        if dni_nuevo != dni_actual and dni_nuevo:
+            partes = nombre_completo.strip().split()
+            inicial = partes[1][0].upper() if len(partes) >= 2 else partes[0][0].upper()
+            nuevo_username = f"{dni_nuevo}{inicial}".lower()
+            
+            # Verificar que el nuevo username no esté ocupado
+            if existe_username(nuevo_username) and nuevo_username != usuario.username:
+                st.error(f"❌ El nuevo login automático '{nuevo_username}' ya está en uso por otro terapeuta.")
+                return
+
+        # 6. Actualizar todo en la base de datos
         actualizar_terapeuta(
-            usuario.id, nombre_completo=nombre_completo.strip(),
-            email=email.strip() if email else None, telefono=telefono.strip() if telefono else None,
+            usuario.id,
+            dni=dni_nuevo if dni_nuevo else None,
+            username=nuevo_username,
+            nombre_completo=nombre_completo.strip(),
+            email=email.strip() if email else None,
+            telefono=telefono.strip() if telefono else None,
             titulo=None if titulo == "—" else titulo,
             colegiatura=colegiatura.strip() if colegiatura.strip() else None,
             colegiatura_pendiente=colegiatura_pendiente or not colegiatura.strip(),
-            especialidad=especialidad.strip() if especialidad else None, foto_url=foto_url_final,
+            especialidad=especialidad.strip() if especialidad else None,
+            foto_url=foto_url_final,
         )
-        st.success("✅ Cambios guardados correctamente.")
+
+        st.success("✅ Cambios guardados correctamente. El nuevo login ya está activo.")
+        st.balloons()
         import time; time.sleep(1)
-        st.session_state.pop("editar_terapeuta_id", None); st.rerun()
+        st.session_state.pop("editar_terapeuta_id", None)
+        st.rerun()
