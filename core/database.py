@@ -23,11 +23,16 @@ except Exception:
     TURSO_TOKEN = os.getenv("TURSO_TOKEN")
 
 if TURSO_URL and TURSO_TOKEN:
-    # Conexión a Turso usando el dialecto oficial de SQLAlchemy
+    # Conexión a Turso usando el dialecto de pyturso
     url_limpia = TURSO_URL.replace("libsql://", "")
-    DATABASE_URL_FINAL = f"sqlite+libsql://{url_limpia}?secure=true"
-    CONNECT_ARGS = {"auth_token": TURSO_TOKEN}
-    print("🔗 Conectado a Turso (Nube)")
+    # pyturso usa el esquema sqlite+turso_sync:// para conexiones remotas con sync
+    # y requiere un archivo local como puente (se crea automáticamente si no existe)
+    DATABASE_URL_FINAL = "sqlite+turso_sync:///local_sync.db"
+    CONNECT_ARGS = {
+        "remote_url": f"https://{url_limpia}",
+        "auth_token": TURSO_TOKEN,
+    }
+    print("🔗 Conectado a Turso (Nube) con pyturso")
 else:
     # Conexión local
     DATABASE_URL_FINAL = DATABASE_URL
