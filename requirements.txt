@@ -1,7 +1,6 @@
 streamlit==1.52.0
-SQLAlchemy==2.0.44
-libsql
-sqlalchemy-libsql
+SQLAlchemy>=2.0.45
+pyturso[sqlalchemy]
 passlib[bcrypt]==1.7.4
 bcrypt==4.3.0
 pydantic==2.12.3
