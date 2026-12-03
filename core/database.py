@@ -2,11 +2,6 @@
 core/database.py
 ----------------
 Conexión única a la base de datos de Sayari Med.
-
-Este es el ÚNICO archivo que sabe cómo conectarse a la base de datos.
-Todos los demás le piden a él.
-
-Si mañana migramos de SQLite a Postgres, SOLO se cambia este archivo.
 """
 
 import os
@@ -30,13 +25,16 @@ except Exception:
     TURSO_TOKEN = os.getenv("TURSO_TOKEN")
 
 if TURSO_URL and TURSO_TOKEN:
-    # Conectar a la nube (Turso)
+    # Conectar a la nube (Turso) usando el método oficial
+    # Se limpia el "libsql://" para que el dialecto de SQLAlchemy lo maneje
     url_limpia = TURSO_URL.replace("libsql://", "")
-    DATABASE_URL_FINAL = f"sqlite+libsql://{url_limpia}/?authToken={TURSO_TOKEN}&secure=true"
+    DATABASE_URL_FINAL = f"sqlite+libsql://{url_limpia}"
+    CONNECT_ARGS = {"auth_token": TURSO_TOKEN, "secure": True}
     print("🔗 Conectado a Turso (Nube)")
 else:
     # Conectar a la base de datos local de tu PC
     DATABASE_URL_FINAL = DATABASE_URL
+    CONNECT_ARGS = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
     print("💻 Conectado a SQLite (Local)")
 
 
@@ -47,12 +45,12 @@ engine = create_engine(
     DATABASE_URL_FINAL,
     echo=False,
     future=True,
-    connect_args={"check_same_thread": False} if "sqlite:///" in DATABASE_URL_FINAL else {},
+    connect_args=CONNECT_ARGS,
 )
 
 
 # ============================================================
-# SESIONES
+# SESIONES Y BASE
 # ============================================================
 SessionLocal = sessionmaker(
     bind=engine,
@@ -61,10 +59,6 @@ SessionLocal = sessionmaker(
     expire_on_commit=False,
 )
 
-
-# ============================================================
-# BASE DE LOS MODELOS
-# ============================================================
 Base = declarative_base()
 
 
@@ -72,7 +66,6 @@ Base = declarative_base()
 # FUNCIONES DE USO
 # ============================================================
 def get_db():
-    """Generador de sesiones. Se usa en FastAPI y scripts."""
     db = SessionLocal()
     try:
         yield db
@@ -82,7 +75,6 @@ def get_db():
 
 @contextmanager
 def get_session():
-    """Context manager para usar en scripts y Streamlit."""
     db = SessionLocal()
     try:
         yield db
@@ -95,22 +87,10 @@ def get_session():
 
 
 def crear_tablas():
-    """
-    Crea todas las tablas en la base de datos.
-    Se llama UNA vez al inicio (o cuando se agrega un modelo nuevo).
-    """
-    # Importamos TODOS los modelos para que SQLAlchemy los registre.
-    # Al importar el paquete 'modelos', su __init__.py carga todas las tablas.
     import modelos  # noqa: F401
-    
     Base.metadata.create_all(bind=engine)
 
 
 def drop_tablas():
-    """
-    ⚠️ PELIGROSO: borra TODAS las tablas y sus datos.
-    Solo se usa en desarrollo o para pruebas.
-    """
     import modelos  # noqa: F401
-
     Base.metadata.drop_all(bind=engine)
