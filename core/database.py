@@ -23,12 +23,12 @@ except Exception:
     TURSO_TOKEN = os.getenv("TURSO_TOKEN")
 
 if TURSO_URL and TURSO_TOKEN:
-    # Conexión directa a Turso con pyturso
+    # Conexión a Turso usando el dialecto oficial de pyturso
     url_limpia = TURSO_URL.replace("libsql://", "")
-    DATABASE_URL_FINAL = "sqlite+turso://"
+    DATABASE_URL_FINAL = "sqlite+turso_sync:///local_sync.db"
     CONNECT_ARGS = {
+        "remote_url": f"https://{url_limpia}",
         "auth_token": TURSO_TOKEN,
-        "url": f"https://{url_limpia}",
     }
     print("🔗 Conectado a Turso (Nube) con pyturso")
 else:
